@@ -1,0 +1,77 @@
+# Everything listens on this computer only, not on the network.
+services:
+  # The chatbot itself: docker compose --profile app up -d --build --wait
+  dbchat:
+    profiles: [app]
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./config:/app/config:ro", "chat-data:/data"]
+    env_file: .env
+    environment: # inside Docker, other addresses apply than in .env
+      SHOP_DATABASE_URL: postgresql://chatbot_reader:demo_reader@demo-db:5432/shop
+      HELPDESK_DATABASE_URL: postgresql://chatbot_reader:demo_reader@demo-db:5432/helpdesk
+    extra_hosts: ["host.docker.internal:host-gateway"]   # for an LLM on this computer
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    depends_on: {demo-db: {condition: service_healthy}}
+
+  demo-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: demo_owner
+      POSTGRES_PASSWORD: demo_owner
+      POSTGRES_DB: shop
+    ports: ["127.0.0.1:55432:5432"]
+    volumes:
+      - ./demo/init.sql:/docker-entrypoint-initdb.d/1-shop.sql:ro
+      - ./demo/helpdesk.sql:/docker-entrypoint-initdb.d/2-helpdesk.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U demo_owner -d helpdesk"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  # The other database types. Start them with: docker compose --profile all up -d --wait
+  demo-mysql:
+    profiles: [all]
+    image: mysql:8.4
+    environment: {MYSQL_ROOT_PASSWORD: demo_owner, MYSQL_DATABASE: shop}
+    ports: ["127.0.0.1:53306:3306"]
+    mem_limit: 700m
+    volumes: ["./demo/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      test: ["CMD", "mysql", "-h127.0.0.1", "-uchatbot_reader", "-pdemo_reader", "shop", "-e", "SELECT 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+  demo-sqlserver:
+    profiles: [all]
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment: {ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: Demo_owner_1, MSSQL_PID: Developer, MSSQL_MEMORY_LIMIT_MB: "1500"}
+    ports: ["127.0.0.1:51433:1433"]
+    mem_limit: 2300m
+    volumes: ["./demo/sqlserver/init.sql:/demo/init.sql:ro"]
+    healthcheck: # it has no folder for start scripts, so the first check loads the data
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -b -U sa -P Demo_owner_1 -i /demo/init.sql && /opt/mssql-tools18/bin/sqlcmd -C -b -U chatbot_reader -P Demo_reader_1 -d shop -Q 'SELECT 1'"]
+      interval: 3s
+      timeout: 60s
+      retries: 60
+  demo-mongodb:
+    profiles: [all]
+    image: mongo:8.0
+    environment: {MONGO_INITDB_ROOT_USERNAME: demo_owner, MONGO_INITDB_ROOT_PASSWORD: demo_owner}
+    ports: ["127.0.0.1:57017:27017"]
+    mem_limit: 700m
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    volumes: ["./demo/mongodb/init.js:/docker-entrypoint-initdb.d/init.js:ro"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "mongodb://chatbot_reader:demo_reader@127.0.0.1/shop", "--eval", "db.orders.findOne()._id"]
+      interval: 5s
+      timeout: 15s
+      retries: 40
+
+volumes:
+  chat-data:

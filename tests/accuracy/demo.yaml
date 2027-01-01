@@ -1,0 +1,81 @@
+# 20 questions about the demo shop. Make a file like this for each of your databases,
+# with questions that your users really ask and a query that you know is right.
+# Row order counts only where `ordered: true` is set.
+- database: shop
+  question: How many customers do we have?
+  sql: "SELECT count(*) FROM customers"
+- database: shop
+  question: How many customers are there in each country?
+  sql: "SELECT country, count(*) FROM customers GROUP BY country"
+- database: shop
+  question: How many orders are in each status?
+  sql: "SELECT status, count(*) FROM orders GROUP BY status"
+- database: shop
+  question: What is the most expensive product and its price?
+  sql: "SELECT name, price FROM products ORDER BY price DESC LIMIT 1"
+- database: shop
+  question: Which products are out of stock?
+  sql: "SELECT name FROM products WHERE stock = 0"
+- database: shop
+  question: What is our total revenue, without cancelled orders?
+  sql: >
+    SELECT sum(i.quantity * i.unit_price) FROM order_items i
+    JOIN orders o ON o.id = i.order_id WHERE o.status <> 'cancelled'
+- database: shop
+  question: Show the revenue per product category without cancelled orders, highest first.
+  ordered: true
+  sql: >
+    SELECT p.category, sum(i.quantity * i.unit_price) AS revenue FROM order_items i
+    JOIN orders o ON o.id = i.order_id JOIN products p ON p.id = i.product_id
+    WHERE o.status <> 'cancelled' GROUP BY p.category ORDER BY revenue DESC
+- database: shop
+  question: Who are the 5 customers with the most orders, counting every status? Break ties by customer id.
+  ordered: true
+  sql: >
+    SELECT c.name, count(*) AS n FROM customers c JOIN orders o ON o.customer_id = c.id
+    GROUP BY c.id, c.name ORDER BY n DESC, c.id LIMIT 5
+- database: shop
+  question: Which customers have never placed an order?
+  sql: "SELECT name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)"
+- database: shop
+  question: How many orders were placed in March 2025?
+  sql: "SELECT count(*) FROM orders WHERE ordered_at >= '2025-03-01' AND ordered_at < '2025-04-01'"
+- database: shop
+  question: How many orders were placed in each month of 2025? Show the month as YYYY-MM.
+  sql: "SELECT to_char(ordered_at, 'YYYY-MM'), count(*) FROM orders WHERE ordered_at >= '2025-01-01' AND ordered_at < '2026-01-01' GROUP BY 1"
+- database: shop
+  question: What is the average order value without cancelled orders?
+  sql: >
+    SELECT avg(total) FROM (SELECT sum(i.quantity * i.unit_price) AS total FROM orders o
+    JOIN order_items i ON i.order_id = o.id WHERE o.status <> 'cancelled' GROUP BY o.id) t
+- database: shop
+  question: What percentage of all orders was cancelled? Give it on a scale of 0 to 100.
+  sql: "SELECT 100.0 * count(*) FILTER (WHERE status = 'cancelled') / count(*) FROM orders"
+- database: shop
+  question: How many products are there in the Furniture category?
+  sql: "SELECT count(*) FROM products WHERE category = 'Furniture'"
+- database: shop
+  question: What is the average product price in each category?
+  sql: "SELECT category, avg(price) FROM products GROUP BY category"
+- database: shop
+  question: Which 3 products sold the most units, without cancelled orders? Break ties by product id.
+  ordered: true
+  sql: >
+    SELECT p.name, sum(i.quantity) AS units FROM order_items i JOIN orders o ON o.id = i.order_id
+    JOIN products p ON p.id = i.product_id WHERE o.status <> 'cancelled'
+    GROUP BY p.id, p.name ORDER BY units DESC, p.id LIMIT 3
+- database: shop
+  question: What is the revenue per customer country, without cancelled orders?
+  sql: >
+    SELECT c.country, sum(i.quantity * i.unit_price) FROM order_items i
+    JOIN orders o ON o.id = i.order_id JOIN customers c ON c.id = o.customer_id
+    WHERE o.status <> 'cancelled' GROUP BY c.country
+- database: shop
+  question: What is the email address of Customer 7?
+  sql: "SELECT email FROM customers WHERE name = 'Customer 7'"
+- database: shop
+  question: What is the total value of our stock at current prices?
+  sql: "SELECT sum(price * stock) FROM products"
+- database: shop
+  question: When was the most recent order placed?
+  sql: "SELECT max(ordered_at) FROM orders"

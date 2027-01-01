@@ -1,0 +1,47 @@
+# Four questions for each of MySQL, SQL Server and MongoDB. Same format as demo.yaml.
+#   DBCHAT_CONFIG_DIR=demo/config python -m dbchat.evaluate tests/accuracy/all.yaml --project all --user all-admin
+- question: In the MySQL shop, how many orders have the status shipped?
+  database: shop_mysql
+  sql: SELECT COUNT(*) FROM orders WHERE status = 'shipped'
+- question: In the MySQL shop, what is the revenue per product category, without cancelled orders?
+  database: shop_mysql
+  sql: >-
+    SELECT p.category, SUM(i.quantity * i.unit_price) FROM order_items i
+    JOIN orders o ON o.id = i.order_id JOIN products p ON p.id = i.product_id
+    WHERE o.status <> 'cancelled' GROUP BY p.category
+- question: In the MySQL shop, how many orders were placed in each month of 2025?
+  database: shop_mysql
+  sql: SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS m, COUNT(*) FROM orders WHERE YEAR(ordered_at) = 2025 GROUP BY m
+- question: In the MySQL shop, how many customers have never placed an order?
+  database: shop_mysql
+  sql: SELECT COUNT(*) FROM customers WHERE id NOT IN (SELECT customer_id FROM orders)
+- question: In the SQL Server shop, how many customers are there per country?
+  database: shop_sqlserver
+  sql: SELECT Country, COUNT(*) FROM Customers GROUP BY Country
+- question: In the SQL Server shop, which 5 products brought in the most revenue, without cancelled orders?
+  database: shop_sqlserver
+  sql: >-
+    SELECT TOP 5 p.Name, SUM(i.Quantity * i.UnitPrice) AS r FROM OrderItems i
+    JOIN Orders o ON o.Id = i.OrderId JOIN Products p ON p.Id = i.ProductId
+    WHERE o.Status <> 'cancelled' GROUP BY p.Name ORDER BY r DESC
+- question: In the SQL Server shop, what is the average salary of the employees?
+  database: shop_sqlserver
+  sql: SELECT AVG(Salary) FROM Employees
+- question: In the SQL Server shop, how many orders were placed in each month of 2025? Write months as YYYY-MM.
+  database: shop_sqlserver
+  sql: SELECT FORMAT(OrderedAt, 'yyyy-MM'), COUNT(*) FROM Orders WHERE YEAR(OrderedAt) = 2025 GROUP BY FORMAT(OrderedAt, 'yyyy-MM')
+- question: In the MongoDB shop, how many orders are there for each status?
+  database: shop_mongodb
+  sql: '{"collection": "shop.orders", "pipeline": [{"$group": {"_id": "$status", "n": {"$sum": 1}}}]}'
+- question: In the MongoDB shop, how many customers live in Japan?
+  database: shop_mongodb
+  sql: '{"collection": "shop.customers", "pipeline": [{"$match": {"address.country": "Japan"}}, {"$count": "n"}]}'
+- question: In the MongoDB shop, what is the total revenue, without cancelled orders?
+  database: shop_mongodb
+  sql: >-
+    {"collection": "shop.orders", "pipeline": [{"$match": {"status": {"$ne": "cancelled"}}}, {"$unwind": "$items"},
+    {"$group": {"_id": null, "r": {"$sum": {"$multiply": ["$items.quantity", "$items.unit_price"]}}}},
+    {"$project": {"_id": 0}}]}
+- question: In the MongoDB shop, which products have no stock left?
+  database: shop_mongodb
+  sql: '{"collection": "shop.products", "pipeline": [{"$match": {"stock": 0}}, {"$project": {"_id": 0, "name": 1}}]}'

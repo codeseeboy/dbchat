@@ -1,0 +1,73 @@
+# The demo shop in MySQL, SQL Server and MongoDB. Used by the tests, and to try them:
+#   docker compose --profile all up -d --wait
+#   DBCHAT_CONFIG_DIR=demo/config
+project: all
+
+llm:                                 # the same model as in config/demo.yaml
+  provider: openai_compatible
+  base_url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b
+  api_key_env: GROQ_API_KEY
+  temperature: 0.1
+
+databases:
+  shop_mysql:
+    type: mysql
+    description: Online shop with customers, orders, products and staff (MySQL)
+    dsn_env: MYSQL_SHOP_URL
+    schemas: [shop]                  # MySQL: the name of the database
+    send_rows_to_llm: true
+    hidden_columns: [customers.password_hash]
+    masked_columns: {customers.email: full}
+  shop_sqlserver:
+    type: sqlserver
+    description: Online shop with customers, orders, products and staff (SQL Server)
+    dsn_env: SQLSERVER_SHOP_URL
+    send_rows_to_llm: true
+    hidden_columns: [Customers.PasswordHash]
+    masked_columns: {Customers.Email: full}
+  shop_mongodb:
+    type: mongodb
+    description: Online shop with customers, orders, products and staff (MongoDB)
+    dsn_env: MONGODB_SHOP_URL
+    schemas: [shop]                  # MongoDB: the name of the database
+    send_rows_to_llm: true
+    hidden_columns: [customers.password_hash, customers.address.phone]
+    masked_columns: {customers.email: full}
+    table_descriptions:              # MongoDB has no comments of its own
+      orders: >-
+        One document per order. status is pending, shipped, delivered or cancelled.
+        Cancelled orders do not count as sales. Revenue = items.quantity * items.unit_price
+
+roles:
+  admin:
+    admin: true
+    databases: {shop_mysql: ["*"], shop_sqlserver: ["*"], shop_mongodb: ["*"]}
+    unmasked:
+      shop_mysql: [customers.email]
+      shop_sqlserver: [Customers.Email]
+      shop_mongodb: [customers.email]
+  country_manager:
+    databases:
+      shop_mysql: [customers, orders, order_items, products]
+      shop_sqlserver: [Customers, Orders, OrderItems, Products]
+      shop_mongodb: [customers, products]   # orders do not say the country, see README
+    row_filters:
+      shop_mysql:
+        customers: country = :country
+        orders: customer_id IN (SELECT id FROM customers WHERE country = :country)
+        order_items: >-
+          order_id IN (SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id
+          WHERE c.country = :country)
+      shop_sqlserver:
+        Customers: Country = :country
+        Orders: CustomerId IN (SELECT Id FROM Customers WHERE Country = :country)
+        OrderItems: >-
+          OrderId IN (SELECT o.Id FROM Orders o JOIN Customers c ON c.Id = o.CustomerId
+          WHERE c.Country = :country)
+      shop_mongodb:                  # JSON, as in a $match
+        customers: '{"address.country": ":country"}'
+
+users:
+  - {name: all-admin, role: admin, api_key_env: DEMO_ADMIN_KEY}
+  - {name: all-india, role: country_manager, api_key_env: DEMO_ANALYST_KEY, attributes: {country: India}}

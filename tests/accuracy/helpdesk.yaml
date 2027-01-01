@@ -1,0 +1,38 @@
+# Questions for the second project. Those with `rows` need both databases, so no single query
+# gives the right answer.
+- {question: 'How many tickets are there in each status?', database: helpdesk, sql: 'SELECT status,
+    count(*) FROM tickets GROUP BY status'}
+- question: How many tickets came from the customers of each country?
+  rows:
+  - [Brazil, 32]
+  - [Germany, 50]
+  - [India, 22]
+  - [Japan, 16]
+- question: What are the names of the customers who have at least one open ticket?
+  rows:
+  - [Customer 1]
+  - [Customer 11]
+  - [Customer 26]
+  - [Customer 41]
+- question: What is the total revenue, without cancelled orders, from customers who have at least
+    one open ticket?
+  rows:
+  - [7870.5]
+- question: How many shop customers have never opened a ticket?
+  rows:
+  - [48]
+- question: For each customer with a ticket, show the name, the number of tickets and the number
+    of orders.
+  rows:
+  - [Customer 1, 8, 6]
+  - [Customer 2, 11, 6]
+  - [Customer 5, 10, 6]
+  - [Customer 10, 16, 6]
+  - [Customer 11, 5, 6]
+  - [Customer 17, 10, 6]
+  - [Customer 20, 11, 6]
+  - [Customer 26, 5, 6]
+  - [Customer 32, 11, 6]
+  - [Customer 35, 11, 6]
+  - [Customer 37, 16, 6]
+  - [Customer 41, 6, 6]

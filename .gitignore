@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+.pytest_cache/
+.ruff_cache/
+.mediator/
+node_modules/
+# the setup of one computer
+local/
+docker-compose.override.yml

@@ -1,0 +1,63 @@
+# One file per project. Secrets are named here (…_env) and read from the environment.
+project: demo
+
+llm:                                 # Gemini, Claude or a model of your own: see the README
+  provider: openai_compatible
+  base_url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b
+  api_key_env: GROQ_API_KEY          # the variable in .env with your key
+  temperature: 0.1
+
+agent:
+  max_steps: 8                       # LLM calls allowed per question
+  history_messages: 10
+
+databases:
+  shop:
+    type: postgres
+    description: Online shop with customers, orders, products and staff
+    dsn_env: SHOP_DATABASE_URL
+    schemas: [public]
+    send_rows_to_llm: true           # false: rows go only to the user, never to the LLM
+    row_limit: 200
+    llm_row_limit: 50
+    timeout_seconds: 10
+    hidden_columns: [customers.password_hash]
+    masked_columns: {customers.email: full}   # full: ***, last4: ***1234
+    table_descriptions:
+      products: Items for sale, with category, current price and units in stock
+
+roles:
+  admin:
+    admin: true                      # may call /v1/admin
+    databases:
+      shop: ["*"]
+    unmasked:
+      shop: [customers.email]
+  analyst:
+    databases:
+      shop: [customers, orders, order_items, products]
+    unmasked:
+      shop: [customers.email]
+  country_manager:                   # sees only the customers of one country, and their orders
+    databases:
+      shop: [customers, orders, order_items, products]
+    row_filters:                     # :country comes from the user's attributes
+      shop:
+        customers: country = :country
+        orders: customer_id IN (SELECT id FROM customers WHERE country = :country)
+        order_items: >-
+          order_id IN (SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id
+          WHERE c.country = :country)
+  support:
+    databases:
+      shop: [orders, products]
+
+users:
+  - {name: demo-admin, role: admin, api_key_env: DEMO_ADMIN_KEY}
+  - {name: demo-analyst, role: analyst, api_key_env: DEMO_ANALYST_KEY}
+  - {name: demo-support, role: support, api_key_env: DEMO_SUPPORT_KEY}
+  - name: demo-india
+    role: country_manager
+    password_hash_env: DEMO_INDIA_PASSWORD_HASH
+    attributes: {country: India}

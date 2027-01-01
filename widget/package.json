@@ -1,0 +1,20 @@
+{
+  "name": "dbchat-widget",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test \"src/*.test.ts\"",
+    "build": "tsc --noEmit && esbuild src/main.tsx --bundle --minify --format=iife --jsx=automatic --loader:.css=text --target=es2022 --legal-comments=eof --outfile=../dbchat/api/static/widget.js"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

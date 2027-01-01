@@ -1,0 +1,47 @@
+# The second project of the same service. It has its own users, and two databases: its own tickets
+# and the shop, so it can answer questions across both.
+project: helpdesk
+
+llm:                                 # a project can use another model than config/demo.yaml
+  provider: openai_compatible
+  base_url: https://api.groq.com/openai/v1
+  model: openai/gpt-oss-120b
+  api_key_env: GROQ_API_KEY
+  temperature: 0.1
+
+agent:
+  max_steps: 14                      # questions across databases need more steps
+
+# Other websites that may show the chat widget, for example https://intranet.example.com
+allowed_origins: []
+
+databases:
+  helpdesk:
+    type: postgres
+    description: Support tickets of customers, and the helpdesk staff
+    dsn_env: HELPDESK_DATABASE_URL
+    send_rows_to_llm: true
+    hidden_columns: [tickets.internal_note]
+  shop:
+    type: postgres
+    description: Online shop with customers, orders and products
+    dsn_env: SHOP_DATABASE_URL
+    send_rows_to_llm: true
+    hidden_columns: [customers.password_hash]
+    masked_columns: {customers.email: full}
+
+roles:
+  lead:
+    admin: true
+    databases:
+      helpdesk: ["*"]
+      shop: [customers, orders, order_items, products]
+    unmasked: {shop: [customers.email]}
+  agent:
+    databases:
+      helpdesk: [tickets]
+      shop: [customers]
+
+users:
+  - {name: helpdesk-lead, role: lead, password_hash_env: HELPDESK_LEAD_PASSWORD_HASH}
+  - {name: helpdesk-agent, role: agent, api_key_env: HELPDESK_AGENT_KEY}
